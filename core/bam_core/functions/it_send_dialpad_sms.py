@@ -191,10 +191,12 @@ class ItSendDialpadSMS(Function):
         request_dates = []
         for item in request_types:
             sort_type = request_label_pars[item]["types"][0]
-            request_dates.append([
-                d[0] if (d := households[i].get_requested_date(sort_type)) else "9999"
-                for i in households_idx
-            ])
+            request_dates.append(
+                [
+                    d if (d := households[i].get_requested_date(sort_type)) else "9999"
+                    for i in households_idx
+                ]
+            )
         request_dates.append(households_idx)
         request_dates = sorted(zip(*request_dates))
         households_idx = [row[-1] for row in request_dates]
