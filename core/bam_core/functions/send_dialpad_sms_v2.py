@@ -49,22 +49,22 @@ class SendDialpadSMSV2(Function):
         Snapshot Airtable tables
         """
         view_name = params.get("view_name")
-        message = params.get("message_template")
+        message_template = params.get("message_template")
         exclude_texted_today = params.get("exclude_texted_today", True)
         max_messages = params.get("max_messages", 500)
         dry_run = params.get("dry_run", True)
-        
+
         # Pull records from the Households view (and exclude last texted today by default):
         today_date = now_est().date()
         households_formula = Household.last_texted.ne(today_date) if exclude_texted_today else None
         households_all = Household.all(view=view_name, formula=households_formula, max_records=max_messages)
 
         self.log.info(f"Selected {len(households_all)} households!")
-        
+
         num_messages_sent = 0
-        for household in self.dialpad.send_sms_v2(
+        for household in self.dialpad.send_airtable_sms_v2(
             households=households_all,
-            message=message,
+            message_template=message_template,
             testing=dry_run,
         ):
             if not household:
@@ -75,7 +75,7 @@ class SendDialpadSMSV2(Function):
                 self.log.info(f"Setting Last Texted for household {household.bam_id}")
                 household.last_texted = today_date
                 household.save()
-        
+
         self.log.info(f"Successfully sent {num_messages_sent} messages!")
 
 

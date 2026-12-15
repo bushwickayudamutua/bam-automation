@@ -218,12 +218,13 @@ class ItSendDialpadSMS(Function):
         messages = [messages[i] for i in households_idx]
 
         # Send SMS via Dialpad per household:
+        if not verbose:
+            self.dialpad.log.logger.setLevel(logging.ERROR)
         num_messages_sent = self.dialpad.it_send_sms(
             households=households,
             messages=messages,
             today_date=today_date,
             testing=dry_run,
-            verbose=verbose
         )
 
         if dry_run:

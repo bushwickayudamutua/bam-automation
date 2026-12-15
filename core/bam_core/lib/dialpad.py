@@ -75,9 +75,9 @@ class Dialpad:
         return split_messages
 
     def send_sms(
-        self, rows: list[dict[str, Any]], message: str, testing: bool = False
-    ) -> Generator[dict[str, Any], None, None]:
-        for i, row in enumerate(rows):
+        self, pairs: list[tuple[str, str]], testing: bool
+    ) -> Generator[tuple[int, bool], None, None]:
+        for i, (phone_number, message) in enumerate(pairs):
             if not testing and i % 30 == 0 and i != 0:
                 self.log.info(
                     "Taking a little nap so that we don't get rate limited, will start back up in 30 seconds 😴"
@@ -85,132 +85,13 @@ class Dialpad:
                 time.sleep(30)
                 self.log.info("Texts are sending, go to dialpad 🐥💼")
 
-            request_url = self._get_random_request_url()
-            first_name = self._get_first_word(
-                row.get(self.first_name_field, "")
-            )
-            phone_num = self._clean_phone_number(
-                row.get(self.phone_number_field, "")
-            )
-
-            updated_message = message.replace(
-                "[FIRST_NAME]", first_name
-            ).replace("[REQUEST_URL]", request_url)
-            split_messages = self._split_message(updated_message)
-
-            for current_split_message in split_messages:
-                payload = {
-                    "infer_country_code": False,
-                    "to_numbers": phone_num,
-                    "text": current_split_message,
-                    "user_id": self.user_id,
-                }
-                headers = {
-                    "accept": "application/json",
-                    "content-type": "application/json",
-                    "authorization": f"Bearer {self.api_token}",
-                }
-                self.log.info(
-                    f"""[{phone_num}] {"WOULD SEND" if testing else "SENDING"}: '{current_split_message}'"""
-                )
-                if not testing:
-                    try:
-                        response = requests.post(
-                            DIALPAD_API_URL, json=payload, headers=headers
-                        )
-                        json_resp = response.json()
-                        self.log.info(f"Response: {json_resp}")
-                        if not response.ok:
-                            api_error_message = json_resp.get("error", {}).get(
-                                "message", "Unknown error"
-                            )
-                            self.log.error(
-                                f"Error sending message to {first_name} at {phone_num}: {api_error_message}"
-                            )
-                            break
-                    except Exception as e:
-                        self.log.error(f"Error: {e}")
-            if not testing:
-                time.sleep(2)
-            yield row
-
-    def send_sms_v2(
-        self, households: list[Household], message: str, testing: bool = False
-    ) -> Generator[Household, None, None]:
-        for i, household in enumerate(households):
-            if not testing and i % 30 == 0 and i != 0:
-                self.log.info(
-                    "Taking a little nap so that we don't get rate limited, will start back up in 30 seconds 😴"
-                )
-                time.sleep(30)
-                self.log.info("Texts are sending, go to dialpad 🐥💼")
-
-            request_url = self._get_random_request_url()
-            first_name = household.name
-            phone_num = self._clean_phone_number(household.phone_number)
-
-            updated_message = message.replace(
-                "[FIRST_NAME]", first_name
-            ).replace("[REQUEST_URL]", request_url)
-            split_messages = self._split_message(updated_message)
-
-            for current_split_message in split_messages:
-                payload = {
-                    "infer_country_code": False,
-                    "to_numbers": phone_num,
-                    "text": current_split_message,
-                    "user_id": self.user_id,
-                }
-                headers = {
-                    "accept": "application/json",
-                    "content-type": "application/json",
-                    "authorization": f"Bearer {self.api_token}",
-                }
-                self.log.info(
-                    f"""[{phone_num}] {"WOULD SEND" if testing else "SENDING"}: '{current_split_message}'"""
-                )
-                if not testing:
-                    try:
-                        response = requests.post(
-                            DIALPAD_API_URL, json=payload, headers=headers
-                        )
-                        json_resp = response.json()
-                        self.log.info(f"Response: {json_resp}")
-                        if not response.ok:
-                            api_error_message = json_resp.get("error", {}).get(
-                                "message", "Unknown error"
-                            )
-                            self.log.error(
-                                f"Error sending message to {first_name} at {phone_num}: {api_error_message}"
-                            )
-                            break
-                    except Exception as e:
-                        self.log.error(f"Error: {e}")
-            if not testing:
-                time.sleep(2)
-            yield household
-
-    def it_send_sms(
-        self, households: list[Household],
-        messages: list[str],
-        today_date: date,
-        testing: bool = False,
-        verbose: bool = True,
-    ) -> int:
-        num_messages_sent = 0
-        for i, (household, message) in enumerate(zip(households, messages)):
-            if not testing and i % 30 == 0 and i != 0:
-                self.log.info("Taking a little nap so that we don't get rate limited, will start back up in 30 seconds 😴")
-                time.sleep(30)
-                self.log.info("Texts are sending, go to dialpad 🐥💼")
-
-            phone_num = self._clean_phone_number(household.phone_number)
+            phone_number = self._clean_phone_number(phone_number)
             split_messages = self._split_message(message)
             sms_success = True
             for current_split_message in split_messages:
                 payload = {
                     "infer_country_code": False,
-                    "to_numbers": phone_num,
+                    "to_numbers": phone_number,
                     "text": current_split_message,
                     "user_id": self.user_id,
                 }
@@ -219,35 +100,93 @@ class Dialpad:
                     "content-type": "application/json",
                     "authorization": f"Bearer {self.api_token}",
                 }
-                if verbose:
-                    self.log.info(f"""[{phone_num}] {"WOULD SEND" if testing else "SENDING"}: '{current_split_message}'""")
+                self.log.info(
+                    f"""[{phone_number}] {"WOULD SEND" if testing else "SENDING"}: '{current_split_message}'"""
+                )
                 if not testing:
                     try:
-                        response = requests.post(DIALPAD_API_URL, json=payload, headers=headers)
+                        response = requests.post(
+                            DIALPAD_API_URL, json=payload, headers=headers
+                        )
                         json_resp = response.json()
-                        if verbose:
-                            self.log.info(f"Response: {json_resp}")
+                        self.log.info(f"Response: {json_resp}")
                         if not response.ok:
                             sms_success = False
-                            api_error_message = json_resp.get("error", {}).get("message", "Unknown error")
-                            self.log.error(f"Error sending message to household {household.bam_id} ({household.name} at {phone_num}):\n{api_error_message}")
+                            api_error_message = json_resp.get("error", {}).get(
+                                "message", "Unknown error"
+                            )
+                            self.log.error(
+                                f"Error sending message to {phone_number}: {api_error_message}"
+                            )
                             break
-                    except Exception as e:
+                    except Exception:
                         sms_success = False
-                        self.log.error(f"Error for household {household.bam_id}:\n{e}")
-            
+                        self.log.exception("Error")
             if not testing:
                 time.sleep(2)
-                if sms_success:
-                    num_messages_sent += 1
-                    if verbose:
-                        self.log.info(f"Setting 'Last Texted' for household {household.bam_id} ({household.name} at {phone_num})")
-                    try:
-                        household.last_texted = today_date
-                        household.save()
-                    except Exception as e:
-                        self.log.error(f"Error setting 'Last Texted' for household {household.bam_id}:\n{e}")
-        
+            yield i, sms_success
+
+    def send_airtable_sms(
+        self, rows: list[dict[str, Any]], message_template: str, testing: bool = False
+    ) -> Generator[dict[str, Any], None, None]:
+        pairs = []
+        for row in rows:
+            phone_number = row.get(self.phone_number_field, "")
+            request_url = self._get_random_request_url()
+            first_name = self._get_first_word(row.get(self.first_name_field, ""))
+            message = message_template.replace("[FIRST_NAME]", first_name).replace(
+                "[REQUEST_URL]", request_url
+            )
+            pairs.append((phone_number, message))
+
+        for i, _ in self.send_sms(pairs, testing):
+            yield rows[i]
+
+    def send_airtable_sms_v2(
+        self, households: list[Household], message_template: str, testing: bool = False
+    ) -> Generator[Household, None, None]:
+        pairs = []
+        for household in households:
+            phone_number = household.phone_number
+            request_url = self._get_random_request_url()
+            first_name = household.name
+            message = message_template.replace("[FIRST_NAME]", first_name).replace(
+                "[REQUEST_URL]", request_url
+            )
+            pairs.append((phone_number, message))
+
+        for i, _ in self.send_sms(pairs, testing):
+            yield households[i]
+
+    def it_send_sms(
+        self,
+        households: list[Household],
+        messages: list[str],
+        today_date: date,
+        testing: bool = False,
+    ) -> int:
+        pairs = []
+        for household, message in zip(households, messages):
+            pairs.append((household.phone_number, message))
+
+        num_messages_sent = 0
+        for i, sms_success in self.send_sms(pairs, testing):
+            if testing or not sms_success:
+                continue
+
+            num_messages_sent += 1
+            household = households[i]
+            self.log.info(
+                f"Setting 'Last Texted' for household {household.bam_id} ({household.name} at {household.phone_number})"
+            )
+            try:
+                household.last_texted = today_date
+                household.save()
+            except Exception:
+                self.log.exception(
+                    f"Error setting 'Last Texted' for household {household.bam_id}"
+                )
+
         return num_messages_sent
 
 
@@ -257,7 +196,7 @@ class Dialpad:
             rows = list(reader)
             print(f"{len(rows)} records in this file")
             if self._show_parsing_warning(len(rows)):
-                for row in self.send_sms(rows, user_message):
+                for rows in self.send_airtable_sms(rows, user_message):
                     pass
             else:
                 print("Operation cancelled.")
