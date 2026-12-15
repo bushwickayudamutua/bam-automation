@@ -1,9 +1,9 @@
-import csv
-from typing import Any, Generator
-import requests
-import time
 import random
+import time
+from collections.abc import Generator
 from datetime import date
+
+import requests
 
 from bam_core.lib.airtable_v2 import Household
 from bam_core.settings import DIALPAD_API_TOKEN, DIALPAD_USER_ID
@@ -11,9 +11,7 @@ from bam_core.settings import DIALPAD_API_TOKEN, DIALPAD_USER_ID
 DIALPAD_API_URL = "https://dialpad.com/api/v2/sms"
 BAM_URL = "https://bushwickayudamutua.com/"
 MAX_MESSAGE_LENGTH = 160
-RANDOM_REQUEST_URL_SIZE = (
-    4  # Size of the random hex string to append to the URL
-)
+RANDOM_REQUEST_URL_SIZE = 4  # Size of the random hex string to append to the URL
 DIALPAD_WAIT_TIME = 60 / 100  # Dialpad API limits us to 100 SMS calls per minute
 
 
@@ -22,21 +20,11 @@ class Dialpad:
         self,
         api_token=DIALPAD_API_TOKEN,
         user_id=DIALPAD_USER_ID,
-        first_name_field="First Name",
-        phone_number_field="Phone Number",
         logger=None,
     ):
         self.api_token = api_token
         self.user_id = user_id
-        self.first_name_field = first_name_field  # Default field for first names, can be overridden
-        self.phone_number_field = phone_number_field  # Default field for phone numbers, can be overridden
         self.log = logger
-
-    def _show_parsing_warning(self, count):
-        response = input(
-            f"You're about to send {count} texts, are you super sure about the decision you're about to make? (y/n): "
-        )
-        return response.lower() == "y"
 
     def _get_random_request_url(self):
         return BAM_URL + "".join(
