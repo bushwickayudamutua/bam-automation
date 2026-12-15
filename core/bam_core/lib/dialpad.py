@@ -14,6 +14,7 @@ MAX_MESSAGE_LENGTH = 160
 RANDOM_REQUEST_URL_SIZE = (
     4  # Size of the random hex string to append to the URL
 )
+DIALPAD_WAIT_TIME = 60 / 100  # Dialpad API limits us to 100 SMS calls per minute
 
 
 class Dialpad:
@@ -75,13 +76,6 @@ class Dialpad:
         self, pairs: list[tuple[str, str]], testing: bool
     ) -> Generator[tuple[int, bool], None, None]:
         for i, (phone_number, message) in enumerate(pairs):
-            if not testing and i % 30 == 0 and i != 0:
-                self.log.info(
-                    "Taking a little nap so that we don't get rate limited, will start back up in 30 seconds 😴"
-                )
-                time.sleep(30)
-                self.log.info("Texts are sending, go to dialpad 🐥💼")
-
             phone_number = self._clean_phone_number(phone_number)
             split_messages = self._split_message(message)
             sms_success = True
@@ -119,8 +113,9 @@ class Dialpad:
                     except Exception:
                         sms_success = False
                         self.log.exception("Error")
-            if not testing:
-                time.sleep(2)
+                    finally:
+                        time.sleep(DIALPAD_WAIT_TIME)
+
             yield i, sms_success
 
     def send_airtable_sms_v2(
