@@ -37,9 +37,6 @@ class Dialpad:
         )
         return response.lower() == "y"
 
-    def get_random_hex(self, size=4):
-        return
-
     def _get_random_request_url(self):
         return BAM_URL + "".join(
             random.choices("0123456789abcdef", k=RANDOM_REQUEST_URL_SIZE)
@@ -126,22 +123,6 @@ class Dialpad:
                 time.sleep(2)
             yield i, sms_success
 
-    def send_airtable_sms(
-        self, rows: list[dict[str, Any]], message_template: str, testing: bool = False
-    ) -> Generator[dict[str, Any], None, None]:
-        pairs = []
-        for row in rows:
-            phone_number = row.get(self.phone_number_field, "")
-            request_url = self._get_random_request_url()
-            first_name = self._get_first_word(row.get(self.first_name_field, ""))
-            message = message_template.replace("[FIRST_NAME]", first_name).replace(
-                "[REQUEST_URL]", request_url
-            )
-            pairs.append((phone_number, message))
-
-        for i, _ in self.send_sms(pairs, testing):
-            yield rows[i]
-
     def send_airtable_sms_v2(
         self, households: list[Household], message_template: str, testing: bool = False
     ) -> Generator[Household, None, None]:
@@ -149,7 +130,7 @@ class Dialpad:
         for household in households:
             phone_number = household.phone_number
             request_url = self._get_random_request_url()
-            first_name = household.name
+            first_name = self._get_first_word(household.name)
             message = message_template.replace("[FIRST_NAME]", first_name).replace(
                 "[REQUEST_URL]", request_url
             )
@@ -188,23 +169,3 @@ class Dialpad:
                 )
 
         return num_messages_sent
-
-
-    def send_sms_from_csv(self, file_path, user_message):
-        with open(file_path, newline="", encoding="utf-8") as csv_file:
-            reader = csv.DictReader(csv_file)
-            rows = list(reader)
-            print(f"{len(rows)} records in this file")
-            if self._show_parsing_warning(len(rows)):
-                for rows in self.send_airtable_sms(rows, user_message):
-                    pass
-            else:
-                print("Operation cancelled.")
-
-
-if __name__ == "__main__":
-    dialpad = Dialpad()
-    dialpad.send_sms_from_csv(
-        "contacts.csv",
-        "Hello [FIRST_NAME], visit [REQUEST_URL] for more info!",
-    )
