@@ -4,6 +4,7 @@ from bam_core.functions.params import Params, Param, ItSMSMessageTemplateParams,
 from bam_core.utils.etc import now_est, replace_parameters
 from argparse import ArgumentParser
 import json
+import logging
 
 
 class ItSendDialpadSMS(Function):
