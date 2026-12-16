@@ -1,7 +1,7 @@
 from bam_core.lib.airtable_v2 import Household
 from bam_core.functions.base import Function
 from bam_core.functions.params import Params, Param, ItSMSMessageTemplateParams, ItSMSRequestLabelParams
-from bam_core.utils.etc import now_est, replace_parameters
+from bam_core.utils.etc import get_first_word, now_est, replace_parameters
 from argparse import ArgumentParser
 import json
 import logging
@@ -179,7 +179,7 @@ class ItSendDialpadSMS(Function):
                 continue
             
             curr_msg = message_template[curr_type][curr_lang]
-            curr_name = self.dialpad._get_first_word(household.name)
+            curr_name = get_first_word(household.name)
             if curr_lang == "Arabic":
                 curr_msg = curr_msg.replace("[اسم]", curr_name)
             else:
@@ -214,28 +214,17 @@ class ItSendDialpadSMS(Function):
             num_households = max_messages
         else:
             self.log.info(f"Will {mode_str} {num_households} selected households!")
-        
-        households = [households[i] for i in households_idx]
-        messages = [messages[i] for i in households_idx]
+
+        pairs = [(households[i], messages[i]) for i in households_idx]
 
         # Send SMS via Dialpad per household:
         if not verbose:
             self.dialpad.log.logger.setLevel(logging.ERROR)
-        num_messages_sent = self.dialpad.it_send_sms(
-            households=households,
-            messages=messages,
+        self.dialpad.send_airtable_sms(
+            pairs=pairs,
             today_date=today_date,
-            testing=dry_run,
+            dry_run=dry_run,
         )
-
-        if dry_run:
-            self.log.info("Successful dry run!")
-        else:
-            self.log.info(f"Successfully sent {num_messages_sent} messages!")
-            num_failed = num_households - num_messages_sent
-            if num_failed > 0:
-                self.log.info(f"{num_failed} messages failed!")
-
 
     def run_cli(self):
         """

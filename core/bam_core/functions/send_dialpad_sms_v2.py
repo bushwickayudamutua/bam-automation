@@ -1,7 +1,7 @@
 from bam_core.functions.base import Function
 from bam_core.functions.params import Param, Params
 from bam_core.lib.airtable_v2 import Household
-from bam_core.utils.etc import now_est
+from bam_core.utils.etc import get_first_word, now_est
 from datetime import date
 
 
@@ -61,22 +61,20 @@ class SendDialpadSMSV2(Function):
 
         self.log.info(f"Selected {len(households_all)} households!")
 
-        num_messages_sent = 0
-        for household in self.dialpad.send_airtable_sms_v2(
-            households=households_all,
-            message_template=message_template,
-            testing=dry_run,
-        ):
-            if not household:
-                continue
-            num_messages_sent += 1
-            # update last auto-texted field in Airtable
-            if not dry_run:
-                self.log.info(f"Setting Last Texted for household {household.bam_id}")
-                household.last_texted = today_date
-                household.save()
+        pairs = []
+        for household in households_all:
+            request_url = self.dialpad._get_random_request_url()
+            first_name = get_first_word(household.name)
+            message = message_template.replace("[FIRST_NAME]", first_name).replace(
+                "[REQUEST_URL]", request_url
+            )
+            pairs.append((household, message))
 
-        self.log.info(f"Successfully sent {num_messages_sent} messages!")
+        self.dialpad.send_airtable_sms(
+            pairs=pairs,
+            today_date=today_date,
+            dry_run=dry_run,
+        )
 
 
 if __name__ == "__main__":

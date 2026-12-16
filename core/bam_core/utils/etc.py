@@ -56,6 +56,12 @@ def now_utc() -> datetime:
     return datetime.now(ZoneInfo("UTC"))
 
 
+def get_first_word(s: str) -> str:
+    if not s:
+        return ""
+    return s.strip().split()[0]
+
+
 def to_list(value: Any | list[Any]) -> list[Any]:
     """
     Convert a value to a list
