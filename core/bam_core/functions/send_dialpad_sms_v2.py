@@ -1,7 +1,7 @@
 from bam_core.functions.base import Function
 from bam_core.functions.params import Param, Params
 from bam_core.lib.airtable_v2 import Household
-from bam_core.utils.etc import now_est
+from bam_core.utils.etc import get_first_word, now_est
 from datetime import date
 
 
@@ -49,34 +49,32 @@ class SendDialpadSMSV2(Function):
         Snapshot Airtable tables
         """
         view_name = params.get("view_name")
-        message = params.get("message_template")
+        message_template = params.get("message_template")
         exclude_texted_today = params.get("exclude_texted_today", True)
         max_messages = params.get("max_messages", 500)
         dry_run = params.get("dry_run", True)
-        
+
         # Pull records from the Households view (and exclude last texted today by default):
         today_date = now_est().date()
         households_formula = Household.last_texted.ne(today_date) if exclude_texted_today else None
         households_all = Household.all(view=view_name, formula=households_formula, max_records=max_messages)
 
         self.log.info(f"Selected {len(households_all)} households!")
-        
-        num_messages_sent = 0
-        for household in self.dialpad.send_sms_v2(
-            households=households_all,
-            message=message,
-            testing=dry_run,
-        ):
-            if not household:
-                continue
-            num_messages_sent += 1
-            # update last auto-texted field in Airtable
-            if not dry_run:
-                self.log.info(f"Setting Last Texted for household {household.bam_id}")
-                household.last_texted = today_date
-                household.save()
-        
-        self.log.info(f"Successfully sent {num_messages_sent} messages!")
+
+        pairs = []
+        for household in households_all:
+            request_url = self.dialpad._get_random_request_url()
+            first_name = get_first_word(household.name)
+            message = message_template.replace("[FIRST_NAME]", first_name).replace(
+                "[REQUEST_URL]", request_url
+            )
+            pairs.append((household, message))
+
+        self.dialpad.send_airtable_sms(
+            pairs=pairs,
+            today_date=today_date,
+            dry_run=dry_run,
+        )
 
 
 if __name__ == "__main__":
